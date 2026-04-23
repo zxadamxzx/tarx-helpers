@@ -1,0 +1,4 @@
+# Defaults loaded by bin/tarx when TARX_CONFIG is not set.
+archive = "tarx-out.tar.gz"
+root = "."
+compression = "gzip"
