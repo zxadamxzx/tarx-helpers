@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=../lib/tarx_common.sh
+. "$SCRIPT_DIR/../lib/tarx_common.sh"
+
+CONFIG_FILE=${TARX_CONFIG:-"$SCRIPT_DIR/../config/tarx.toml"}
+
+usage() {
+  cat <<'USAGE'
+usage: tarx <command> [args]
+
+commands:
+  create [archive] [dir]   pack dir into archive
+  extract <archive> [dir]  unpack archive after checking member paths
+  check <archive>          list members and flag unsafe paths
+USAGE
+}
+
+cmd_create() {
+  local archive=${1:-$TARX_DEFAULT_ARCHIVE}
+  local source=${2:-$TARX_DEFAULT_ROOT}
+  [ -d "$source" ] || tarx_die "not a directory: $source"
+  tarx_require_cmd tar
+  tar -czf "$archive" -C "$source" .
+  printf 'created %s from %s\n' "$archive" "$source"
+}
+
+cmd_extract() {
+  local archive=${1:-}
+  local target=${2:-$TARX_DEFAULT_ROOT}
+  [ -n "$archive" ] || tarx_die "archive required" 2
+  [ -f "$archive" ] || tarx_die "missing archive: $archive"
+  tarx_require_cmd tar
+  local listing member
+  listing=$(tar -tzf "$archive")
+  while IFS= read -r member; do
+    [ -n "$member" ] || continue
+    tarx_safe_member "$member" || tarx_die "unsafe member: $member"
+  done <<< "$listing"
+  mkdir -p "$target"
+  tar -xzf "$archive" -C "$target" --no-same-owner
+  printf 'extracted %s into %s\n' "$archive" "$target"
+}
+
+cmd_check() {
+  local archive=${1:-}
+  [ -n "$archive" ] || tarx_die "archive required" 2
+  [ -f "$archive" ] || tarx_die "missing archive: $archive"
+  tarx_require_cmd tar
+  local member status=0
+  while IFS= read -r member; do
+    [ -n "$member" ] || continue
+    if tarx_safe_member "$member"; then
+      printf 'ok   %s\n' "$member"
+    else
+      printf 'bad  %s\n' "$member"
+      status=1
+    fi
+  done < <(tar -tzf "$archive")
+  return "$status"
+}
+
+main() {
+  local command=${1:-}
+  if [ -z "$command" ]; then
+    usage
+    exit 2
+  fi
+  shift || true
+  case "$command" in
+    create) cmd_create "$@" ;;
+    extract) cmd_extract "$@" ;;
+    check) cmd_check "$@" ;;
+    -h|--help|help) usage ;;
+    *) usage; tarx_die "unknown command: $command" 2 ;;
+  esac
+}
+
+tarx_load_config "$CONFIG_FILE"
+main "$@"
