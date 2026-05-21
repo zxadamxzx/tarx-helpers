@@ -33,6 +33,14 @@ test_safe_member_rejects_parent() {
   fi
 }
 
+test_safe_member_rejects_nested_parent() {
+  if tarx_safe_member "src/../../escape.txt"; then
+    fail "rejects nested parent segment"
+  else
+    pass "rejects nested parent segment"
+  fi
+}
+
 test_roundtrip() {
   local work
   work=$(mktemp -d)
@@ -65,6 +73,7 @@ test_check_clean_archive() {
 test_safe_member_accepts_relative
 test_safe_member_rejects_absolute
 test_safe_member_rejects_parent
+test_safe_member_rejects_nested_parent
 test_roundtrip
 test_check_clean_archive
 
