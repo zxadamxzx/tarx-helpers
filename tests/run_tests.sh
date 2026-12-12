@@ -70,12 +70,26 @@ test_check_clean_archive() {
   rm -rf "$work"
 }
 
+test_check_empty_archive() {
+  local work
+  work=$(mktemp -d)
+  mkdir -p "$work/src"
+  "$ROOT/bin/tarx" create "$work/empty.tar.gz" "$work/src" >/dev/null
+  if "$ROOT/bin/tarx" check "$work/empty.tar.gz" >/dev/null; then
+    pass "check accepts empty archive"
+  else
+    fail "check accepts empty archive"
+  fi
+  rm -rf "$work"
+}
+
 test_safe_member_accepts_relative
 test_safe_member_rejects_absolute
 test_safe_member_rejects_parent
 test_safe_member_rejects_nested_parent
 test_roundtrip
 test_check_clean_archive
+test_check_empty_archive
 
 if [ "$fails" -ne 0 ]; then
   printf '%d failing\n' "$fails"
